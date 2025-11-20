@@ -1,0 +1,46 @@
+{
+  "name": "excel-api",
+  "version": "1.0.0",
+  "description": "Microservicio para importar datos desde Excel a MongoDB y exponer una API de consulta.",
+  "main": "dist/server.js",
+  "scripts": {
+    "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "lint": "eslint src --ext .ts",
+    "clean": "rimraf dist",
+    "classify": "ts-node src/scripts/clasificar-existentes.ts"
+  },
+  "keywords": [
+    "excel",
+    "api",
+    "mongodb",
+    "typescript",
+    "node",
+    "import"
+  ],
+  "author": "Tu nombre o empresa",
+  "license": "MIT",
+  "dependencies": {
+    "axios": "^1.7.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "mongoose": "^8.7.1",
+    "multer": "^1.4.5-lts.1",
+    "pino": "^9.4.0",
+    "pino-http": "^10.2.0",
+    "xlsx": "^0.18.5",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^4.17.21",
+    "@types/multer": "^1.4.7",
+    "@types/node": "^22.8.2",
+    "rimraf": "^6.0.1",
+    "ts-node-dev": "^2.0.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.6.3"
+  }
+}

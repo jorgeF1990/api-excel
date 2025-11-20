@@ -1,0 +1,17 @@
+{
+  "name": "excel-fetcher",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Descarga automática del Excel (Vaadin) y opcional ingesta a excel-api.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "once": "node index.js --once",
+    "login": "node index.js --login"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "node-cron": "^3.0.3",
+    "playwright": "^1.56.1"
+  }
+}

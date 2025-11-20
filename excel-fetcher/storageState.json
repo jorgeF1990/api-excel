@@ -1,0 +1,15 @@
+{
+  "cookies": [
+    {
+      "name": "JSESSIONID",
+      "value": "D4111361EDC8AB9AE3541205DE15F8C1",
+      "domain": "portfolioinvestment.aunesa.com",
+      "path": "/Irmo",
+      "expires": -1,
+      "httpOnly": true,
+      "secure": false,
+      "sameSite": "Lax"
+    }
+  ],
+  "origins": []
+}

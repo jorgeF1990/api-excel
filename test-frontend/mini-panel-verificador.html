@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mini Panel Verificador — Excel API</title>
+  <style>
+    :root{--bg:#0f172a;--card:#111827;--muted:#94a3b8;--text:#e5e7eb;--acc:#22d3ee;--err:#ef4444;--ok:#22c55e}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:linear-gradient(120deg,#0f172a,#111827);color:var(--text)}
+    header{padding:16px 20px;border-bottom:1px solid #1f2937;display:flex;gap:12px;align-items:center}
+    header h1{font-size:18px;margin:0}
+    .wrap{max-width:1200px;margin:0 auto;padding:18px}
+    .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:16px}
+    .card{grid-column:span 12;background:rgba(17,24,39,.85);backdrop-filter:blur(6px);border:1px solid #1f2937;border-radius:14px;padding:16px}
+    @media(min-width:900px){.span6{grid-column:span 6}.span4{grid-column:span 4}.span8{grid-column:span 8}.span12{grid-column:span 12}}
+    label{display:block;font-size:14px;margin:8px 0 6px;color:var(--muted)}
+    input,select,button,textarea{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #334155;background:#0b1220;color:var(--text)}
+    button{cursor:pointer;transition:.15s all ease-in-out}
+    button:hover{transform:translateY(-1px);box-shadow:0 10px 20px rgba(34,211,238,.15)}
+    .row{display:flex;gap:10px;flex-wrap:wrap}
+    .row>*{flex:1}
+    .muted{color:var(--muted);font-size:12px}
+    .pill{display:inline-flex;align-items:center;gap:8px;border:1px solid #1f2937;background:#0b1220;padding:6px 10px;border-radius:999px}
+    .ok{color:var(--ok)}.err{color:var(--err)}
+    pre{margin:0;background:#0b1220;border:1px solid #1f2937;border-radius:10px;padding:12px;overflow:auto;max-height:320px}
+    table{width:100%;border-collapse:separate;border-spacing:0;border:1px solid #1f2937;border-radius:10px;overflow:hidden}
+    thead th{position:sticky;top:0;background:#0f172a;text-align:left;font-size:12px;color:var(--muted);padding:8px;border-bottom:1px solid #1f2937}
+    tbody td{padding:8px;border-bottom:1px solid #1f2937;font-size:13px}
+    tbody tr:hover{background:#0b1220}
+    .actions{display:flex;gap:8px}
+    .badge{padding:2px 8px;border-radius:999px;font-size:12px;border:1px solid #1f2937;background:#0b1220}
+    .pass{color:var(--ok)}.fail{color:var(--err)}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>⚙️ Mini Panel Verificador — Excel API</h1>
+    <span class="pill"><small>Estado:</small> <b id="status" class="err">Desconectado</b></span>
+  </header>
+
+  <div class="wrap">
+    <div class="card">
+      <div class="row">
+        <div class="span6">
+          <label>API Base URL</label>
+          <input id="baseUrl" placeholder="http://127.0.0.1:4000" value="http://127.0.0.1:4000" />
+        </div>
+        <div class="span4">
+          <label>API Key (x-api-key)</label>
+          <input id="apiKey" placeholder="supersecreto" value="supersecreto" />
+        </div>
+        <div class="span2">
+          <label>&nbsp;</label>
+          <button id="btnPing">Probar conexión</button>
+        </div>
+      </div>
+      <p class="muted">Este panel consume tu microservicio externo (Excel-API) usando las rutas /health, /ingesta/*, /cuentas/* y /datos.</p>
+    </div>
+
+    <div class="grid">
+      <!-- Buscar cuentas -->
+      <section class="card span12">
+        <h3>🔎 Buscar cuentas por nombre o CUIT</h3>
+        <div class="row">
+          <div>
+            <label>Nombre / Denominación</label>
+            <input id="qNombre" placeholder="Ej: TERAN ALEJANDRO" />
+          </div>
+          <div>
+            <label>CUIT</label>
+            <input id="qCuit" placeholder="Ej: 20-24803585-5" />
+          </div>
+          <div>
+            <label>Límite</label>
+            <input id="limit" type="number" value="20" min="1" max="200" />
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>Tipo de persona</label>
+            <select id="tipoPersona">
+              <option value="">Todas</option>
+              <option value="fisica">Sólo personas físicas</option>
+              <option value="juridica">Sólo no físicas</option>
+            </select>
+          </div>
+        </div>
+        <div class="row"><button id="btnSearch">Buscar (/cuentas/search)</button></div>
+        <div id="searchOut" style="margin-top:12px"></div>
+        <div id="detailOut" style="margin-top:12px"></div>
+      </section>
+
+      <!-- Pruebas automáticas -->
+      <section class="card span12">
+        <h3>🧪 Pruebas del frontend</h3>
+        <div id="tests"></div>
+        <div id="testsTable" style="margin-top:10px"></div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const $ = (sel) => document.querySelector(sel);
+    const statusEl = $('#status');
+    const base = () => $('#baseUrl').value.replace(/\/$/, '');
+    const apiKey = () => $('#apiKey').value.trim();
+
+    function setStatus(text, ok){
+      statusEl.textContent = text;
+      statusEl.className = ok ? 'ok' : 'err';
+    }
+
+    async function ping(){
+      try{
+        const r = await fetch(base()+"/health");
+        if(!r.ok) throw new Error('HTTP '+r.status);
+        const j = await r.json();
+        setStatus('Conectado', true);
+        return j;
+      }catch(e){ setStatus('Desconectado', false); throw e; }
+    }
+
+    function renderJSON(el, obj){ el.innerHTML = '<pre>'+JSON.stringify(obj, null, 2)+'</pre>'; }
+
+    function renderTable(el, rows){
+      if(!rows || !rows.length){ el.innerHTML = '<div class="muted">(sin datos)</div>'; return; }
+      const headers = Array.from(rows.reduce((s,r)=>{Object.keys(r).forEach(k=>s.add(k));return s;}, new Set()));
+      const thead = '<thead><tr>'+headers.map(h=>`<th>${h}</th>`).join('')+'<th></th></tr></thead>';
+      const tbody = '<tbody>'+rows.map(r=>{
+        const cells = headers.map(h=>`<td>${escapeHtml(String(r[h]??''))}</td>`).join('');
+        const btn = `<td><button class="btnDetail" data-id="${escapeHtml(String(r.id||''))}">Ver detalle</button></td>`;
+        return '<tr>'+cells+btn+'</tr>';
+      }).join('')+'</tbody>';
+      el.innerHTML = `<div style="overflow:auto; max-height:380px"><table>${thead}${tbody}</table></div>`;
+      // wire buttons
+      el.querySelectorAll('.btnDetail').forEach(btn=>{
+        btn.addEventListener('click', async (e)=>{
+          const id = e.currentTarget.getAttribute('data-id');
+          if(!id) return alert('Sin ID');
+          await showDetailById(id);
+          document.getElementById('detailOut')?.scrollIntoView({behavior:'smooth'});
+        });
+      });
+    }
+
+    function escapeHtml(s){
+      return s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    }
+
+    // Eventos
+    $('#btnPing').onclick = async()=>{ try{ const j = await ping(); alert('OK: '+j.ts); }catch(e){ alert('No conecta: '+e.message);} };
+
+    $('#btnSearch').onclick = async ()=>{
+      const nombre = $('#qNombre').value.trim();
+      const cuit = $('#qCuit').value.trim();
+      const limit = Number($('#limit').value)||20;
+      const tipoPersona = $('#tipoPersona').value;
+
+      const body = {
+        q: nombre || undefined,
+        cuit: cuit || undefined,
+        limit
+      };
+
+      if (tipoPersona === 'fisica') body.esPersonaFisica = true;
+      if (tipoPersona === 'juridica') body.esPersonaFisica = false;
+
+      const r = await fetch(base()+'/cuentas/search',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify(body)
+      });
+
+      const j = await r.json();
+      const box = $('#searchOut');
+      const detail = $('#detailOut');
+      detail.innerHTML = '';
+
+      if(!r.ok){
+        renderJSON(box, j);
+        return;
+      }
+
+      // tabla con más info: titular, tipo persona, etc.
+      const rows = j.data.map(d=>({
+        id: d.id,
+        denominacion: d.denominacion,
+        titular: d.titular,
+        cuit: d.cuit,
+        tipoPersona: d.esPersonaFisica === true ? 'Física' : (d.esPersonaFisica === false ? 'No física' : ''),
+        estado: d.estado
+      }));
+
+      renderTable(box, rows);
+
+      if(!(j.data && j.data.length)) return;
+      await showDetailById(j.data[0].id);
+    };
+
+    // 🧪 Pruebas básicas del frontend
+    (function runTests(){
+      const tests = [];
+      function expect(name, cond){ tests.push({ name, pass: !!cond }); }
+
+      const in1 = '<div class="x"> & " >';
+      const out1 = escapeHtml(in1);
+      expect('escapeHtml reemplaza & < > "', out1 === '&lt;div class=&quot;x&quot;&gt; &amp; &quot; &gt;');
+
+      const tmp = document.createElement('div');
+      renderTable(tmp, [{ id:'123', denominacion:'X', estado:'Activa', cuit:'20-1', tipoPersona:'Física' }]);
+      expect('renderTable agrega .btnDetail', !!tmp.querySelector('.btnDetail'));
+
+      const tNombre = 'TERAN', tCuit='20-12345678-9';
+      const body = { q: tNombre || undefined, cuit: tCuit || undefined, limit: 20 };
+      expect('search body contiene q', body.q === 'TERAN');
+      expect('search body contiene cuit', body.cuit === '20-12345678-9');
+
+      const okCount = tests.filter(t=>t.pass).length;
+      const all = tests.length;
+      const html = tests.map(t=>`<div class="${t.pass?'pass':'fail'}">• ${t.pass?'OK':'FAIL'} — ${t.name}</div>`).join('');
+      $('#tests').innerHTML = `<div class="muted">Resultado de pruebas: ${okCount}/${all}</div>` + html;
+      console.log('Tests:', tests);
+    })();
+
+    async function showDetailById(id){
+      const r = await fetch(base()+'/cuentas/'+encodeURIComponent(id));
+      const j = await r.json();
+      const box = document.getElementById('detailOut');
+      if(!r.ok){ renderJSON(box, j); return; }
+
+      box.innerHTML = '<h4>Detalle de cuenta: '+escapeHtml(String(id))+'</h4>';
+      const pre = document.createElement('div');
+      renderJSON(pre, j.data);
+      box.appendChild(pre);
+
+      if(j.data && j.data.raw){
+        const rawBox = document.createElement('div'); rawBox.style.marginTop='10px';
+        const headers = (j.data.rawHeaders && j.data.rawHeaders.length) ? j.data.rawHeaders : Object.keys(j.data.raw);
+        const thead = '<thead><tr>'+headers.map(h=>`<th>${h}</th>`).join('')+'</tr></thead>';
+        const trow = '<tr>'+headers.map(h=>`<td>${escapeHtml(String(j.data.raw[h]??''))}</td>`).join('')+'</tr>';
+        rawBox.innerHTML = `<div style="overflow:auto; max-height:380px"><table>${thead}<tbody>${trow}</tbody></table></div>`;
+        box.appendChild(rawBox);
+      }
+    }
+
+    // auto-ping inicial
+    ping().catch(()=>{});
+  </script>
+</body>
+</html>
+
+
+//server .
